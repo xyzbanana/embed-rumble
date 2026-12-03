@@ -1,0 +1,13 @@
+name = "rumble-relay"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+# Tuỳ chọn: URL gốc chứa jw.js, player.css, player-skin.css, icon.png
+# [vars]
+# ASSET_BASE = "https://playing.donghuaworld.com/"
+# CACHE_TTL = "60"
+
+# Tuỳ chọn: nếu muốn worker tự phục vụ jw.js, css, icon từ thư mục ./public
+# [assets]
+# directory = "./public"
+# binding = "ASSETS"
