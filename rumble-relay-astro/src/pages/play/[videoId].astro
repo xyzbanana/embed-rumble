@@ -1,0 +1,90 @@
+---
+import { env } from "cloudflare:workers";
+import { ID_RE } from "../../lib/rumble";
+import { checkPlay, allowedList, frameAncestors } from "../../lib/guard";
+
+export const prerender = false;
+
+const id = Astro.params.videoId ?? "";
+const headers = Astro.response.headers;
+headers.set("Cache-Control", "private, no-store");
+headers.set("Vary", "Referer, Sec-Fetch-Dest");
+headers.set("X-Content-Type-Options", "nosniff");
+
+let blocked = false;
+let message = "";
+
+const list = allowedList(env as any);
+const home = list[0] ? `https://${list[0]}` : "";
+
+if (!ID_RE.test(id)) {
+  blocked = true;
+  Astro.response.status = 400;
+  message = "Mã video không hợp lệ.";
+} else {
+  const verdict = checkPlay(Astro.request, env as any, Astro.url.hostname);
+  if (!verdict.ok) {
+    blocked = true;
+    Astro.response.status = 403;
+    message = "Video này không được phép phát trên trang web hiện tại.";
+  }
+}
+
+// Trang bị chặn không đặt frame-ancestors để thông báo vẫn hiển thị được bên trong iframe.
+if (!blocked) headers.set("Content-Security-Policy", frameAncestors(env as any));
+
+// Bắt đầu fetch dữ liệu ngay trong <head>, song song với việc tải jw.js
+const boot = blocked
+  ? ""
+  : `window.__ID=${JSON.stringify(id)};` +
+    `window.__DATA=fetch("/?data-id="+encodeURIComponent(window.__ID)).then(function(r){return r.json()});` +
+    `window.__DATA.catch(function(){});`;
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>{blocked ? "Không thể phát video" : "Video Player"}</title>
+    <style is:inline>
+      html, body { margin: 0; padding: 0; background: #000; overflow: hidden; height: 100%; }
+    </style>
+    <link rel="icon" href="/icon.png" />
+    {!blocked && <link rel="preload" as="script" href="/jw.js" />}
+    {!blocked && <script is:inline set:html={boot}></script>}
+    {!blocked && <link rel="stylesheet" href="/player.css" />}
+    {!blocked && <link rel="stylesheet" href="/player-skin.css" />}
+    {blocked && (
+      <style is:inline>
+        body { display: flex; align-items: center; justify-content: center; color: #fff;
+               font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+        .box { max-width: 420px; padding: 24px; text-align: center; }
+        .icon { font-size: 44px; margin-bottom: 8px; }
+        h1 { font-size: 20px; margin: 0 0 8px; }
+        p { margin: 0 0 16px; color: #bbb; }
+        a { display: inline-block; padding: 10px 18px; border-radius: 8px; background: #e50914;
+            color: #fff; text-decoration: none; font-weight: 600; }
+      </style>
+    )}
+  </head>
+  <body>
+    {blocked ? (
+      <div class="box">
+        <div class="icon">🚫</div>
+        <h1>Không thể phát video</h1>
+        <p>{message}</p>
+        {home && <a href={home} target="_top" rel="noopener">Xem tại {list[0]}</a>}
+      </div>
+    ) : (
+      <>
+        <div id="player"></div>
+        <script is:inline src="/jw.js"></script>
+        <script is:inline src="/play.js"></script>
+      </>
+    )}
+  </body>
+</html>
