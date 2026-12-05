@@ -80,7 +80,7 @@ if (!blocked) headers.set("Content-Security-Policy", frameAncestors(env as any))
         {home && <a href={home} target="_top" rel="noopener">Xem tại {list[0]}</a>}
       </div>
     ) : (
-      <div id="player" data-dailymotion-id={params.videoId}></div>
+      <div id="player" data-dailymotion-id={params.videoId} data-poster="https://yoriiis.github.io/cdn/static/vlitejs/demo-poster.jpg"></div>
     )}
   </body>
 </html>
